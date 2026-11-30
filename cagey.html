@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cagey</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE everyday puzzle app, calm and clean
+   IDEA a calcudoku board in a quiet, sudoku-app housing: the board is everything, tools sit beside it
+   PICTURE the board itself, large, with bold cage walls and small cage clues
+   COLOUR white board, navy ink, one clear blue for your digits and highlights, red for mistakes
+   TYPE Figtree throughout, heavy for digits
+   LAYOUT laptop: board left, tools and number pad right; phone: status row, board, tools, pad */
+:root {
+  --bg: #f3f5fa;
+  --board: #ffffff;
+  --ink: #1b2640;
+  --muted: #6a7590;
+  --thin: #c9d1e2;
+  --wall: #1b2640;
+  --accent: #2a63e6;
+  --accent-ink: #ffffff;
+  --hl-peer: #e6ecf8;
+  --hl-cage: #eef2fb;
+  --hl-same: #c9d8f6;
+  --hl-sel: #b5cbf5;
+  --err: #d6343a;
+  --err-bg: #fbe3e4;
+  --btn: #e9edf6;
+  --font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141d; --board: #1a2030; --ink: #e5e9f3; --muted: #8e98b0; --thin: #303a52; --wall: #c7cfe3;
+    --accent: #6b9bff; --accent-ink: #0d1424; --hl-peer: #222b40; --hl-cage: #1f2639; --hl-same: #2d3f66; --hl-sel: #35508a;
+    --err: #ff6b6f; --err-bg: #3b2025; --btn: #232b3e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141d; --board: #1a2030; --ink: #e5e9f3; --muted: #8e98b0; --thin: #303a52; --wall: #c7cfe3;
+  --accent: #6b9bff; --accent-ink: #0d1424; --hl-peer: #222b40; --hl-cage: #1f2639; --hl-same: #2d3f66; --hl-sel: #35508a;
+  --err: #ff6b6f; --err-bg: #3b2025; --btn: #232b3e; color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 18px 40px; -webkit-tap-highlight-color: transparent; overflow-x: clip;
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.board:focus { outline: none; }
+
+.top { max-width: 920px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.top-actions { display: flex; gap: 8px; }
+.pill { border: 0; background: var(--btn); border-radius: 999px; padding: 9px 16px; font-weight: 600; font-size: 15px; }
+.pill.primary { background: var(--accent); color: var(--accent-ink); }
+
+.game { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { .game { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+
+.status { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; margin-bottom: 8px; gap: 10px; }
+.status b { color: var(--ink); font-weight: 600; }
+.status .timer { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.icon-btn { border: 0; background: var(--btn); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
+.icon-btn svg { width: 14px; height: 14px; }
+
+.board-wrap { position: relative; container-type: inline-size; }
+.board {
+  position: relative; display: grid; aspect-ratio: 1; width: 100%; background: var(--board);
+  border-radius: 6px; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.cell { position: relative; display: grid; place-items: center; cursor: pointer; overflow: hidden; }
+.cell.cage { background: var(--hl-cage); }
+.cell.peer { background: var(--hl-peer); }
+.cell.same { background: var(--hl-same); }
+.cell.sel { background: var(--hl-sel); }
+.cell.wrong { background: var(--err-bg); }
+.cell.sel.wrong { background: color-mix(in srgb, var(--err-bg) 50%, var(--hl-sel)); }
+.val { font-weight: 700; font-size: calc(100cqw / var(--n) * 0.5); line-height: 1; color: var(--accent); padding-top: 8%; }
+.cell.locked .val { color: var(--ink); }
+.cell.wrong .val, .cell.dup .val { color: var(--err); }
+.clue {
+  position: absolute; top: 3%; left: 6%; font-weight: 700; line-height: 1; color: var(--ink);
+  font-size: max(10px, calc(100cqw / var(--n) * 0.19)); white-space: nowrap; z-index: 1;
+}
+.clue.bad { color: var(--err); }
+.notes {
+  position: absolute; inset: 24% 6% 4%; display: grid; grid-template-columns: repeat(var(--nc), 1fr);
+  font-size: max(8px, calc(100cqw / var(--n) * 0.17)); color: var(--muted); font-weight: 600; text-align: center; align-content: center;
+}
+.walls { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.walls .t { stroke: var(--thin); stroke-width: 1; }
+.walls .w { stroke: var(--wall); stroke-width: 2.6; stroke-linecap: square; }
+.cover {
+  position: absolute; inset: 0; background: var(--board); border-radius: 6px; display: grid; place-items: center;
+  text-align: center; gap: 10px; align-content: center; z-index: 3; border: 2px solid var(--wall);
+}
+.cover p { margin: 0; color: var(--muted); }
+.play-big { width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.play-big svg { width: 28px; height: 28px; }
+
+.panel { display: flex; flex-direction: column; gap: 18px; }
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tool { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; padding: 0; }
+.tool .disc { position: relative; width: 56px; height: 56px; border-radius: 50%; background: var(--btn); display: grid; place-items: center; color: var(--ink); transition: transform .1s; }
+.tool:active .disc { transform: scale(0.92); }
+.tool .disc svg { width: 24px; height: 24px; }
+.tool .badge { position: absolute; top: -4px; right: -10px; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--muted); color: var(--board); border: 2px solid var(--bg); }
+.tool.on .badge { background: var(--accent); color: var(--accent-ink); }
+.tool.on .disc { color: var(--accent); }
+.pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.key {
+  border: 0; background: var(--btn); border-radius: 10px; aspect-ratio: 1 / 0.82; font-size: clamp(26px, 4vw, 36px);
+  font-weight: 600; color: var(--accent); display: grid; place-items: center; transition: transform .08s;
+}
+.key:active { transform: scale(0.94); }
+.key.used { opacity: 0.3; }
+.notes-on .key { color: var(--muted); font-size: clamp(20px, 3vw, 26px); }
+@media (max-width: 760px) {
+  .pad { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 5px; }
+  .key { aspect-ratio: auto; height: 58px; font-size: 28px; border-radius: 8px; background: transparent; }
+  .tool .disc { width: 50px; height: 50px; }
+}
+.newgame-btn { width: 100%; border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 14px; font-size: 17px; font-weight: 700; }
+@media (max-width: 760px) { .newgame-btn { display: none; } }
+.howto { font-size: 14px; color: var(--muted); margin: 0; }
+
+.scrim { position: fixed; inset: 0; background: rgba(10, 16, 30, 0.45); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.sheet { background: var(--board); color: var(--ink); border-radius: 18px; width: min(440px, 100%); padding: 22px; display: flex; flex-direction: column; gap: 16px; max-height: 90vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.sheet h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.sheet .lbl { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { border: 1.5px solid var(--thin); background: transparent; border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: 15px; min-width: 48px; }
+.seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
+.row small { display: block; color: var(--muted); font-size: 13px; }
+.switch { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: var(--thin); padding: 0; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); }
+.big-time { font-size: 44px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.stats div { background: var(--bg); border-radius: 10px; padding: 10px 4px; }
+.stats b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 12px; color: var(--muted); }
+.sheet-actions { display: flex; gap: 8px; }
+.sheet-actions .pill { flex: 1; padding: 12px; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--board); padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 15px; z-index: 30; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Cagey</h1>
+  <div class="top-actions">
+    <button class="pill" id="settingsBtn" type="button">Settings</button>
+    <button class="pill primary" id="newBtnTop" type="button">New game</button>
+  </div>
+</div>
+
+<div class="game" id="game">
+  <div>
+    <div class="status">
+      <span id="levelLabel"></span>
+      <span>Mistakes: <b id="mistakes">0/3</b></span>
+      <span class="timer"><b id="time">00:00</b>
+        <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause"></button></span>
+    </div>
+    <div class="board-wrap">
+      <div class="board" id="board" tabindex="0" aria-label="Puzzle board"></div>
+      <div class="cover" id="cover" hidden></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel">
+    <div class="tools">
+      <button class="tool" id="undoBtn" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></span>Undo</button>
+      <button class="tool" id="eraseBtn" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h13"/><path d="M5.5 15.5l9-9a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L12 19H8.5z"/><path d="M10 11l5 5"/></svg></span>Erase</button>
+      <button class="tool" id="notesBtn" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 00-3-3L5 16z"/><path d="M14 7l3 3"/></svg><span class="badge" id="notesBadge">OFF</span></span>Notes</button>
+      <button class="tool" id="hintBtn" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/></svg><span class="badge" id="hintBadge">0</span></span>Hint</button>
+    </div>
+    <div class="pad" id="pad"></div>
+    <button class="newgame-btn" id="newBtn" type="button">New game</button>
+    <p class="howto">Fill every row and column with 1 to <span id="howN">6</span>, no repeats. Each outlined cage must make its clue with the operation shown: 12× means the cells multiply to 12. Subtraction and division cages use the larger number first.</p>
+  </div>
+</div>
+
+<div class="scrim" id="newSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newTitle">
+    <h2 id="newTitle">New game</h2>
+    <div><div class="lbl">Grid size</div><div class="seg" id="sizeSeg"></div></div>
+    <div><div class="lbl">Difficulty</div><div class="seg" id="diffSeg"></div></div>
+    <div class="row"><div>Show operations<small>Turn off for a harder variant where you work out the operation too.</small></div><button class="switch" id="opsSwitch" type="button" role="switch" aria-checked="true" aria-label="Show operations"></button></div>
+    <div class="sheet-actions">
+      <button class="pill" id="newCancel" type="button">Cancel</button>
+      <button class="pill primary" id="newStart" type="button">Start</button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="setSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <h2 id="setTitle">Settings</h2>
+    <div id="setRows"></div>
+    <div class="sheet-actions"><button class="pill primary" id="setDone" type="button">Done</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="endSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <h2 id="endTitle"></h2>
+    <div id="endBody"></div>
+    <div class="sheet-actions" id="endActions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script id="engine">
+/* Puzzle engine: Latin square, random cages, clue operations, and a solver that proves uniqueness. */
+var Engine = (function () {
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const nbrs = (i, n) => { const r = (i / n) | 0, c = i % n, o = []; if (r > 0) o.push(i - n); if (r < n - 1) o.push(i + n); if (c > 0) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; };
+
+  function latin(n) {
+    const rows = shuffle([...Array(n).keys()]), cols = shuffle([...Array(n).keys()]), sym = shuffle([...Array(n).keys()].map(x => x + 1));
+    const g = new Array(n * n);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) g[r * n + c] = sym[(rows[r] + cols[c]) % n];
+    // A few random intercalate swaps so it is not just a shifted pattern.
+    for (let k = 0; k < n * n * 4; k++) {
+      const r1 = rnd(n), r2 = rnd(n), c1 = rnd(n), c2 = rnd(n);
+      const a = g[r1 * n + c1], b = g[r1 * n + c2];
+      if (r1 !== r2 && c1 !== c2 && g[r2 * n + c1] === b && g[r2 * n + c2] === a) {
+        g[r1 * n + c1] = b; g[r1 * n + c2] = a; g[r2 * n + c1] = a; g[r2 * n + c2] = b;
+      }
+    }
+    return g;
+  }
+
+  const LEVELS = {
+    easy:   { sizes: [[1, .14], [2, .62], [3, .24]], ops: "+-", single: 0.5 },
+    medium: { sizes: [[1, .05], [2, .5], [3, .35], [4, .1]], ops: "+-x/", single: 0.3 },
+    hard:   { sizes: [[2, .35], [3, .4], [4, .25]], ops: "+-x/", single: 0 },
+    expert: { sizes: [[2, .2], [3, .4], [4, .3], [5, .1]], ops: "+-x/", single: 0 }
+  };
+  function pickSize(lv, n) {
+    let r = Math.random(), acc = 0;
+    for (const [s, p] of LEVELS[lv].sizes) { acc += p; if (r < acc) return Math.min(s, n); }
+    return 2;
+  }
+
+  function partition(n, lv) {
+    const N = n * n, cageOf = new Array(N).fill(-1), cages = [];
+    for (const start of shuffle([...Array(N).keys()])) {
+      if (cageOf[start] >= 0) continue;
+      const want = pickSize(lv, n), cells = [start], id = cages.length;
+      cageOf[start] = id;
+      while (cells.length < want) {
+        const fr = [];
+        for (const c of cells) for (const nb of nbrs(c, n)) if (cageOf[nb] < 0) fr.push(nb);
+        if (!fr.length) break;
+        const nb = fr[rnd(fr.length)]; cageOf[nb] = id; cells.push(nb);
+      }
+      cages.push(cells);
+    }
+    // Merge surplus single cells into a neighbouring cage.
+    const allowed = Math.round(LEVELS[lv].single * n);
+    let singles = cages.map((c, i) => c.length === 1 ? i : -1).filter(i => i >= 0);
+    shuffle(singles);
+    for (const si of singles.slice(allowed)) {
+      if (cages[si].length !== 1) continue;
+      const cell = cages[si][0];
+      const opts = nbrs(cell, n).map(nb => cageOf[nb]).filter(k => k !== si && cages[k].length < 5);
+      if (!opts.length) continue;
+      opts.sort((a, b) => cages[a].length - cages[b].length);
+      const k = opts[0]; cages[k].push(cell); cageOf[cell] = k; cages[si] = [];
+    }
+    return cages.filter(c => c.length);
+  }
+
+  function makeClue(vals, lv, avoid) {
+    if (vals.length === 1) return { op: "", t: vals[0] };
+    const ops = LEVELS[lv].ops;
+    let opts = [];
+    if (vals.length === 2) {
+      const a = Math.max(vals[0], vals[1]), b = Math.min(vals[0], vals[1]);
+      if (ops.includes("/") && a % b === 0 && b > 1) opts.push("/", "/", "/");
+      if (ops.includes("-")) opts.push("-", "-");
+      opts.push("+");
+      if (ops.includes("x")) opts.push("x");
+    } else {
+      const prod = vals.reduce((p, v) => p * v, 1);
+      opts.push("+");
+      if (ops.includes("x") && prod <= 3000) opts.push("x");
+    }
+    if (avoid && opts.some(o => !avoid.includes(o))) opts = opts.filter(o => !avoid.includes(o));
+    const op = opts[rnd(opts.length)];
+    const a = Math.max(...vals), b = Math.min(...vals);
+    const t = op === "+" ? vals.reduce((s, v) => s + v, 0) : op === "x" ? vals.reduce((p, v) => p * v, 1) : op === "-" ? a - b : a / b;
+    return { op, t, tried: [...(avoid || []), op] };
+  }
+
+  function fits(op, t, vals, hidden) {
+    const sum = () => vals.reduce((s, v) => s + v, 0), prod = () => vals.reduce((p, v) => p * v, 1);
+    const test = (o) => {
+      if (o === "") return vals.length === 1 && vals[0] === t;
+      if (o === "+") return sum() === t;
+      if (o === "x") return prod() === t;
+      if (vals.length !== 2) return false;
+      const a = Math.max(vals[0], vals[1]), b = Math.min(vals[0], vals[1]);
+      return o === "-" ? a - b === t : a === b * t;
+    };
+    if (!hidden || vals.length === 1) return test(op);
+    return ["+", "x", "-", "/"].some(test);
+  }
+
+  function tuples(n, cells, op, t, hidden) {
+    const k = cells.length, r = cells.map(c => (c / n) | 0), cl = cells.map(c => c % n), out = [], cur = new Array(k);
+    (function go(i) {
+      if (i === k) { if (fits(op, t, cur, hidden)) out.push(...cur); return; }
+      for (let v = 1; v <= n; v++) {
+        let ok = true;
+        for (let j = 0; j < i; j++) if (cur[j] === v && (r[j] === r[i] || cl[j] === cl[i])) { ok = false; break; }
+        if (!ok) continue;
+        if (!hidden && op === "+") { let s = v; for (let j = 0; j < i; j++) s += cur[j]; if (s + (k - i - 1) > t) continue; }
+        if (!hidden && op === "x") { let p = v; for (let j = 0; j < i; j++) p *= cur[j]; if (t % p) continue; }
+        cur[i] = v; go(i + 1);
+      }
+    })(0);
+    return Int8Array.from(out);
+  }
+
+  // Counts solutions up to `limit`; gives up after maxNodes and reports timeout.
+  function solve(n, cages, hidden, limit, maxNodes) {
+    const N = n * n, grid = new Int8Array(N), rowU = new Int32Array(n), colU = new Int32Array(n);
+    const T = cages.map(c => tuples(n, c.cells, c.op, c.t, hidden));
+    const sols = []; let nodes = 0, timeout = false;
+    const mask = new Int32Array(N);
+    const pc = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
+    function rec() {
+      if (sols.length >= limit || timeout) return;
+      if (++nodes > maxNodes) { timeout = true; return; }
+      mask.fill(0);
+      for (let k = 0; k < cages.length; k++) {
+        const cells = cages[k].cells, sz = cells.length, tp = T[k];
+        let any = false; const m = new Int32Array(sz);
+        for (let o = 0; o < tp.length; o += sz) {
+          let ok = true;
+          for (let i = 0; i < sz; i++) {
+            const c = cells[i], v = tp[o + i];
+            if (grid[c]) { if (grid[c] !== v) { ok = false; break; } }
+            else if ((rowU[(c / n) | 0] | colU[c % n]) & (1 << v)) { ok = false; break; }
+          }
+          if (!ok) continue;
+          any = true;
+          for (let i = 0; i < sz; i++) m[i] |= 1 << tp[o + i];
+        }
+        if (!any) return;
+        for (let i = 0; i < sz; i++) mask[cells[i]] = m[i];
+      }
+      let best = -1, bc = 99;
+      for (let c = 0; c < N; c++) if (!grid[c]) { const p = pc(mask[c]); if (p < bc) { bc = p; best = c; if (p <= 1) break; } }
+      if (best < 0) { sols.push(Array.from(grid)); return; }
+      if (bc === 0) return;
+      let mb = mask[best];
+      // Each digit must appear once per row and column: a digit with one possible spot is forced.
+      if (bc > 1) {
+        for (let u = 0; u < 2 * n && bc > 1; u++) {
+          const used = u < n ? rowU[u] : colU[u - n];
+          for (let v = 1; v <= n; v++) {
+            if (used & (1 << v)) continue;
+            let cnt = 0, at = -1;
+            for (let j = 0; j < n; j++) {
+              const c = u < n ? u * n + j : j * n + (u - n);
+              if (!grid[c] && (mask[c] & (1 << v))) { cnt++; at = c; if (cnt > 1) break; }
+            }
+            if (cnt === 0) return;
+            if (cnt === 1) { best = at; mb = 1 << v; bc = 1; break; }
+          }
+        }
+      }
+      const r = (best / n) | 0, cc = best % n;
+      for (let v = 1; v <= n; v++) {
+        if (!(mb & (1 << v))) continue;
+        grid[best] = v; rowU[r] |= 1 << v; colU[cc] |= 1 << v;
+        rec();
+        grid[best] = 0; rowU[r] &= ~(1 << v); colU[cc] &= ~(1 << v);
+        if (sols.length >= limit || timeout) return;
+      }
+    }
+    rec();
+    return { sols, timeout };
+  }
+
+  function components(cells, n) {
+    const set = new Set(cells), seen = new Set(), out = [];
+    for (const s of cells) {
+      if (seen.has(s)) continue;
+      const comp = [], st = [s]; seen.add(s);
+      while (st.length) { const c = st.pop(); comp.push(c); for (const nb of nbrs(c, n)) if (set.has(nb) && !seen.has(nb)) { seen.add(nb); st.push(nb); } }
+      out.push(comp);
+    }
+    return out;
+  }
+
+  function generate(n, lv, hidden) {
+    const t0 = Date.now(), allowSingles = Math.max(Math.round(LEVELS[lv].single * n), Math.floor(n / 3));
+    let best = null;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      if (best && Date.now() - t0 > 1500) break;
+      const sol = latin(n);
+      let cages = partition(n, lv).map(cells => ({ cells, ...makeClue(cells.map(c => sol[c]), lv) }));
+      for (let iter = 0; iter < 80; iter++) {
+        const res = solve(n, cages, hidden, 2, n >= 8 ? 8000 : 20000);
+        if (res.timeout) break;
+        if (res.sols.length === 1) {
+          cages.forEach(c => c.cells.sort((a, b) => a - b));
+          const singles = cages.filter(c => c.cells.length === 1).length;
+          if (!best || singles < best.singles) best = { singles, p: { n, level: lv, hidden, sol, cages } };
+          break;
+        }
+        // Not unique: split the cage around a cell where two solutions differ.
+        const [a, b] = res.sols;
+        const diff = []; for (let i = 0; i < n * n; i++) if (a[i] !== b[i]) diff.push(i);
+        const cell = diff[rnd(diff.length)];
+        const k = cages.findIndex(c => c.cells.includes(cell));
+        const cg = cages[k];
+        // First try a different operation on this cage; split it only once those run out.
+        const vals = cg.cells.map(c => sol[c]);
+        if (cg.cells.length > 1 && !hidden) {
+          const alt = makeClue(vals, lv, cg.tried);
+          if (!cg.tried.includes(alt.op)) { cages[k] = { cells: cg.cells, ...alt }; continue; }
+        }
+        let piece = [cell];
+        const inCage = nbrs(cell, n).filter(x => cg.cells.includes(x));
+        if (cg.cells.length >= 3 && inCage.length && LEVELS[lv].single < 0.3) piece.push(inCage[rnd(inCage.length)]);
+        if (piece.length === cg.cells.length) piece = [cell];
+        const rest = cg.cells.filter(x => !piece.includes(x));
+        const parts = [piece, ...components(rest, n)];
+        cages.splice(k, 1, ...parts.map(cells => ({ cells, ...makeClue(cells.map(c => sol[c]), lv) })));
+      }
+      if (best && best.singles <= allowSingles) break;
+    }
+    return best ? best.p : null;
+  }
+
+  return { generate, solve, fits };
+})();
+if (typeof module !== "undefined") module.exports = Engine;
+</script>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const OPS = { "+": "+", "-": "−", "x": "×", "/": "÷", "": "" };
+  const LEVEL_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+  const store = {
+    get(k, fb) { try { const v = localStorage.getItem("cagey." + k); return v ? JSON.parse(v) : fb; } catch { return fb; } },
+    set(k, v) { try { localStorage.setItem("cagey." + k, JSON.stringify(v)); } catch {} }
+  };
+  const settings = Object.assign({ autoCheck: true, limit: true, dupes: true, autoNotes: true, highlight: true, timer: true }, store.get("settings", {}));
+  const prefs = Object.assign({ n: 6, level: "medium", ops: true }, store.get("prefs", {}));
+
+  let G = null;           // current game
+  let sel = 0, notesMode = false, paused = false, undo = [];
+
+  function newState(p) {
+    const N = p.n * p.n;
+    const cageOf = new Array(N);
+    p.cages.forEach((c, k) => c.cells.forEach(i => cageOf[i] = k));
+    return { ...p, cageOf, vals: new Array(N).fill(0), notes: new Array(N).fill(0), locked: new Array(N).fill(false),
+             time: 0, mistakes: 0, hints: 0, done: false, over: false };
+  }
+
+  // A finished-looking sample so the first visit opens mid-game.
+  function startGame(n, level, ops, sample) {
+    const p = Engine.generate(n, level, !ops);
+    if (!p) { toast("Couldn't build that puzzle. Try again."); return; }
+    G = newState(p); undo = []; sel = 0; notesMode = false; paused = false;
+    if (sample) {
+      const order = [...G.cages].sort((a, b) => a.cells.length - b.cells.length);
+      order.slice(0, Math.ceil(order.length * 0.35)).forEach(c => c.cells.forEach(i => { G.vals[i] = G.sol[i]; G.locked[i] = settings.autoCheck; }));
+      const empty = G.vals.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+      if (empty[0] !== undefined) { G.notes[empty[0]] = (1 << G.sol[empty[0]]) | (1 << ((G.sol[empty[0]] % n) + 1)); sel = empty[0]; }
+      G.time = 74;
+    }
+    save(); build(); render();
+  }
+
+  function save() { if (G) store.set("game", { G, sel }); }
+
+  function build() {
+    const n = G.n, board = $("board");
+    board.style.setProperty("--n", n);
+    board.style.setProperty("--nc", n <= 4 ? 2 : 3);
+    document.documentElement.style.setProperty("--n", n);
+    board.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+    board.style.gridTemplateRows = `repeat(${n}, minmax(0, 1fr))`;
+    board.replaceChildren();
+    for (let i = 0; i < n * n; i++) {
+      const cell = document.createElement("div");
+      cell.className = "cell"; cell.dataset.i = i;
+      const cage = G.cages[G.cageOf[i]];
+      if (cage.cells[0] === i) {
+        const clue = document.createElement("span");
+        clue.className = "clue"; clue.textContent = G.hidden && cage.cells.length > 1 ? cage.t : cage.t + OPS[cage.op];
+        cell.append(clue);
+      }
+      const val = document.createElement("span"); val.className = "val"; cell.append(val);
+      const notes = document.createElement("div"); notes.className = "notes"; cell.append(notes);
+      board.append(cell);
+    }
+    // Cage walls and thin grid lines as one SVG over the cells.
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "walls"); svg.setAttribute("viewBox", `0 0 ${n} ${n}`); svg.setAttribute("preserveAspectRatio", "none");
+    const line = (x1, y1, x2, y2, cls) => { const l = document.createElementNS(ns, "line"); Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => l.setAttribute(k, v)); l.setAttribute("class", cls); l.setAttribute("vector-effect", "non-scaling-stroke"); return l; };
+    const thin = [], walls = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const i = r * n + c;
+      if (c < n - 1) (G.cageOf[i] !== G.cageOf[i + 1] ? walls : thin).push(line(c + 1, r, c + 1, r + 1, G.cageOf[i] !== G.cageOf[i + 1] ? "w" : "t"));
+      if (r < n - 1) (G.cageOf[i] !== G.cageOf[i + n] ? walls : thin).push(line(c, r + 1, c + 1, r + 1, G.cageOf[i] !== G.cageOf[i + n] ? "w" : "t"));
+    }
+    walls.push(line(0, 0, n, 0, "w"), line(0, n, n, n, "w"), line(0, 0, 0, n, "w"), line(n, 0, n, n, "w"));
+    svg.append(...thin, ...walls);
+    board.append(svg);
+
+    const pad = $("pad"); pad.replaceChildren();
+    for (let v = 1; v <= n; v++) {
+      const k = document.createElement("button");
+      k.type = "button"; k.className = "key"; k.textContent = v; k.dataset.v = v;
+      k.setAttribute("aria-label", "Enter " + v);
+      k.addEventListener("click", () => input(v));
+      pad.append(k);
+    }
+    $("howN").textContent = n;
+  }
+
+  function cageBad(k) {
+    const c = G.cages[k], vals = c.cells.map(i => G.vals[i]);
+    return vals.every(v => v) && !Engine.fits(c.op, c.t, vals, G.hidden);
+  }
+
+  function render() {
+    const n = G.n, N = n * n, cells = $("board").children;
+    const sr = (sel / n) | 0, sc = sel % n, sv = G.vals[sel], sk = G.cageOf[sel];
+    for (let i = 0; i < N; i++) {
+      const el = cells[i], r = (i / n) | 0, c = i % n, v = G.vals[i];
+      let dup = false;
+      if (v && settings.dupes && !settings.autoCheck) {
+        for (let j = 0; j < n; j++) { if ((j !== c && G.vals[r * n + j] === v) || (j !== r && G.vals[j * n + c] === v)) { dup = true; break; } }
+      }
+      const wrong = settings.autoCheck && v && v !== G.sol[i];
+      const hl = settings.highlight;
+      el.className = "cell" +
+        (hl && G.cageOf[i] === sk ? " cage" : "") +
+        (hl && (r === sr || c === sc) ? " peer" : "") +
+        (hl && sv && v === sv ? " same" : "") +
+        (i === sel ? " sel" : "") + (wrong ? " wrong" : "") + (dup ? " dup" : "") + (G.locked[i] ? " locked" : "");
+      el.querySelector(".val").textContent = v || "";
+      const nt = el.querySelector(".notes");
+      let s = "";
+      if (!v && G.notes[i]) for (let d = 1; d <= n; d++) s += `<span>${G.notes[i] & (1 << d) ? d : ""}</span>`;
+      nt.innerHTML = s;
+      const clue = el.querySelector(".clue");
+      if (clue) clue.classList.toggle("bad", cageBad(G.cageOf[i]));
+      el.setAttribute("aria-label", `Row ${r + 1}, column ${c + 1}, ${v || "empty"}`);
+    }
+    const counts = new Array(n + 1).fill(0);
+    G.vals.forEach((v, i) => { if (v && (!settings.autoCheck || v === G.sol[i])) counts[v]++; });
+    [...$("pad").children].forEach(k => k.classList.toggle("used", counts[+k.dataset.v] >= n));
+    $("levelLabel").textContent = `${LEVEL_NAMES[G.level]} · ${n}×${n}`;
+    $("mistakes").textContent = settings.limit ? `${G.mistakes}/3` : `${G.mistakes}`;
+    $("mistakes").parentElement.hidden = !settings.autoCheck;
+    $("time").textContent = fmt(G.time);
+    $("time").parentElement.style.visibility = settings.timer ? "visible" : "hidden";
+    $("notesBadge").textContent = notesMode ? "ON" : "OFF";
+    $("notesBtn").classList.toggle("on", notesMode);
+    $("panel").classList.toggle("notes-on", notesMode);
+    $("hintBadge").textContent = G.hints;
+    $("pauseBtn").innerHTML = paused
+      ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+    $("pauseBtn").setAttribute("aria-label", paused ? "Resume" : "Pause");
+    const cover = $("cover");
+    cover.hidden = !paused;
+    if (paused) cover.innerHTML = `<button class="play-big" id="resumeBig" type="button" aria-label="Resume"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button><p>Paused</p>`;
+    if (paused) $("resumeBig").addEventListener("click", togglePause);
+  }
+
+  const fmt = (s) => { const h = (s / 3600) | 0, m = ((s % 3600) / 60) | 0, x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(x).padStart(2, "0"); };
+  const active = () => G && !G.done && !G.over && !paused;
+
+  function record(idxs) { undo.push(idxs.map(i => [i, G.vals[i], G.notes[i], G.locked[i]])); if (undo.length > 300) undo.shift(); }
+
+  function input(v) {
+    if (!active()) return;
+    const i = sel;
+    if (G.locked[i]) return;
+    if (notesMode) {
+      if (G.vals[i]) return;
+      record([i]); G.notes[i] ^= 1 << v;
+    } else {
+      if (G.vals[i] === v) return;
+      const n = G.n, r = (i / n) | 0, c = i % n, peers = [];
+      if (settings.autoNotes) for (let j = 0; j < n; j++) { peers.push(r * n + j, j * n + c); }
+      const touched = [i, ...peers.filter(p => p !== i && G.notes[p] & (1 << v))];
+      record([...new Set(touched)]);
+      G.vals[i] = v; G.notes[i] = 0;
+      touched.slice(1).forEach(p => G.notes[p] &= ~(1 << v));
+      if (settings.autoCheck) {
+        if (v === G.sol[i]) G.locked[i] = true;
+        else { G.mistakes++; if (settings.limit && G.mistakes >= 3) { G.over = true; save(); render(); return showOver(); } }
+      }
+      checkWin();
+    }
+    save(); render();
+  }
+
+  function erase() {
+    if (!active() || G.locked[sel] || (!G.vals[sel] && !G.notes[sel])) return;
+    record([sel]); G.vals[sel] = 0; G.notes[sel] = 0; save(); render();
+  }
+
+  function hint() {
+    if (!active()) return;
+    let i = sel;
+    if (G.vals[i] === G.sol[i]) {
+      i = G.vals.findIndex((v, j) => v !== G.sol[j]);
+      if (i < 0) return;
+      sel = i;
+    }
+    record([i]); G.vals[i] = G.sol[i]; G.notes[i] = 0; G.locked[i] = true; G.hints++;
+    checkWin(); save(); render();
+  }
+
+  function doUndo() {
+    if (!active() || !undo.length) return;
+    const step = undo.pop();
+    step.forEach(([i, v, nt, lk]) => { G.vals[i] = v; G.notes[i] = nt; G.locked[i] = lk; });
+    sel = step[0][0]; save(); render();
+  }
+
+  function checkWin() {
+    if (G.vals.some(v => !v)) return;
+    if (G.vals.every((v, i) => v === G.sol[i])) {
+      G.done = true;
+      const key = `${G.n}-${G.level}${G.hidden ? "-noops" : ""}`, stats = store.get("stats", {});
+      const s = stats[key] || { wins: 0, best: null };
+      const isBest = s.best === null || G.time < s.best;
+      s.wins++; if (isBest) s.best = G.time;
+      stats[key] = s; store.set("stats", stats);
+      setTimeout(() => showWin(s, isBest), 250);
+    } else {
+      toast("Every cell is filled, but something's off. Check the red clues.");
+    }
+  }
+
+  function sheet(id, open) { $(id).hidden = !open; }
+
+  function showWin(s, isBest) {
+    $("endTitle").textContent = "Solved!";
+    $("endBody").innerHTML = `<div class="big-time">${fmt(G.time)}</div>
+      <div class="stats"><div><b>${fmt(s.best)}</b><span>${isBest ? "New best" : "Best time"}</span></div>
+      <div><b>${s.wins}</b><span>Solved at this level</span></div>
+      <div><b>${G.mistakes + G.hints}</b><span>Mistakes + hints</span></div></div>`;
+    $("endActions").innerHTML = `<button class="pill" type="button" id="endClose">Look at board</button><button class="pill primary" type="button" id="endNew">New game</button>`;
+    $("endClose").onclick = () => sheet("endSheet", false);
+    $("endNew").onclick = () => { sheet("endSheet", false); openNew(); };
+    sheet("endSheet", true);
+  }
+
+  function showOver() {
+    $("endTitle").textContent = "Game over";
+    $("endBody").innerHTML = `<p style="margin:0;color:var(--muted)">That was your third mistake. Keep going on this board, or start fresh.</p>`;
+    $("endActions").innerHTML = `<button class="pill" type="button" id="endSecond">Second chance</button><button class="pill primary" type="button" id="endNew">New game</button>`;
+    $("endSecond").onclick = () => { G.over = false; G.mistakes = 2; save(); render(); sheet("endSheet", false); };
+    $("endNew").onclick = () => { sheet("endSheet", false); openNew(); };
+    sheet("endSheet", true);
+  }
+
+  // New game sheet
+  let pick = { ...prefs };
+  function seg(id, items, key) {
+    const el = $(id); el.replaceChildren();
+    items.forEach(([val, label]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.setAttribute("aria-pressed", pick[key] === val);
+      b.onclick = () => { pick[key] = val; seg(id, items, key); };
+      el.append(b);
+    });
+  }
+  function openNew() {
+    pick = { ...prefs };
+    seg("sizeSeg", [3, 4, 5, 6, 7, 8, 9].map(n => [n, n + "×" + n]), "n");
+    seg("diffSeg", Object.entries(LEVEL_NAMES), "level");
+    $("opsSwitch").setAttribute("aria-checked", pick.ops);
+    sheet("newSheet", true);
+  }
+  $("opsSwitch").onclick = () => { pick.ops = !pick.ops; $("opsSwitch").setAttribute("aria-checked", pick.ops); };
+  $("newCancel").onclick = () => sheet("newSheet", false);
+  $("newStart").onclick = () => {
+    Object.assign(prefs, pick); store.set("prefs", prefs); sheet("newSheet", false);
+    $("cover").hidden = false; $("cover").innerHTML = "<p>Building a puzzle…</p>";
+    setTimeout(() => startGame(prefs.n, prefs.level, prefs.ops), 30);
+  };
+
+  // Settings sheet
+  const SETTINGS = [
+    ["autoCheck", "Check mistakes", "Wrong digits turn red right away and count as mistakes."],
+    ["limit", "Mistake limit", "The game ends after 3 mistakes."],
+    ["dupes", "Highlight repeats", "When mistake checking is off, show repeated digits in a row or column."],
+    ["autoNotes", "Auto-remove notes", "Placing a digit clears it from notes in the same row and column."],
+    ["highlight", "Highlight areas", "Shade the row, column and cage of the selected cell."],
+    ["timer", "Show timer", ""]
+  ];
+  function openSettings() {
+    const rows = $("setRows"); rows.replaceChildren();
+    SETTINGS.forEach(([key, label, help]) => {
+      const row = document.createElement("div"); row.className = "row";
+      row.innerHTML = `<div>${label}${help ? `<small>${help}</small>` : ""}</div>`;
+      const sw = document.createElement("button");
+      sw.type = "button"; sw.className = "switch"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", label);
+      sw.setAttribute("aria-checked", settings[key]);
+      sw.onclick = () => { settings[key] = !settings[key]; sw.setAttribute("aria-checked", settings[key]); store.set("settings", settings); if (G) render(); };
+      row.append(sw); rows.append(row);
+    });
+    sheet("setSheet", true);
+  }
+  $("setDone").onclick = () => sheet("setSheet", false);
+  $("settingsBtn").onclick = openSettings;
+  $("newBtn").onclick = openNew;
+  $("newBtnTop").onclick = openNew;
+  [["newSheet"], ["setSheet"]].forEach(([id]) => $(id).addEventListener("click", (e) => { if (e.target.id === id) sheet(id, false); }));
+
+  function togglePause() { if (!G || G.done || G.over) return; paused = !paused; render(); }
+  $("pauseBtn").onclick = togglePause;
+  $("undoBtn").onclick = doUndo;
+  $("eraseBtn").onclick = erase;
+  $("notesBtn").onclick = () => { notesMode = !notesMode; render(); };
+  $("hintBtn").onclick = hint;
+
+  $("board").addEventListener("pointerdown", (e) => {
+    const c = e.target.closest(".cell"); if (!c || paused) return;
+    sel = +c.dataset.i; render(); $("board").focus({ preventScroll: true });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!G || !$("newSheet").hidden || !$("setSheet").hidden || !$("endSheet").hidden) return;
+    if (e.metaKey || e.ctrlKey) { if (e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(); } return; }
+    const n = G.n, k = e.key;
+    if (/^[1-9]$/.test(k) && +k <= n) { input(+k); e.preventDefault(); }
+    else if (k === "Backspace" || k === "Delete" || k === "0") { erase(); e.preventDefault(); }
+    else if (k.startsWith("Arrow") && !paused) {
+      const r = (sel / n) | 0, c = sel % n;
+      const [dr, dc] = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
+      sel = ((r + dr + n) % n) * n + ((c + dc + n) % n); render(); e.preventDefault();
+    }
+    else if (k === "n" || k === "N") { notesMode = !notesMode; render(); }
+    else if (k === "h" || k === "H") hint();
+    else if (k === "p" || k === "P" || k === " ") { togglePause(); e.preventDefault(); }
+  });
+
+  let toastTimer;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
+
+  setInterval(() => {
+    if (G && settings.timer && active() && !document.hidden) { G.time++; $("time").textContent = fmt(G.time); if (G.time % 5 === 0) save(); }
+  }, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+
+  // Boot: restore a saved game, otherwise open a sample 6×6 already under way.
+  const saved = store.get("game", null);
+  if (saved && saved.G && saved.G.sol) { G = saved.G; sel = saved.sel || 0; build(); render(); }
+  else startGame(prefs.n, prefs.level, prefs.ops, true);
+}
+</script>
+</body>
+</html>
