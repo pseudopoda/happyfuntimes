@@ -7,177 +7,184 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;500;600&family=DM+Mono:wght@500&display=swap">
 <style>
-/* Layout: one narrow column, a "punch card" of today's games; each row gets punched when played. */
+/* Layout: a phone home screen. A grid of app icons; each gets a green check over it once played today. */
 :root {
-  --bg: #eef2f0;
-  --card: #ffffff;
-  --ink: #12403c;
-  --muted: #5b716d;
-  --line: #d5dfdb;
-  --punch: #e8a317;
-  --punch-ink: #3a2700;
-  --danger: #b4372f;
+  --bg: #e9eeec;
+  --surface: #ffffff;
+  --ink: #15302c;
+  --muted: #5d716d;
+  --line: #d3ddd9;
+  --done: #1f9d55;
+  --done-veil: rgba(22, 128, 68, 0.72);
+  --danger: #c2372d;
   --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "DM Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0e1918; --card: #15231f; --ink: #e3eeeb; --muted: #93aaa5;
-    --line: #26393a; --punch: #f0b43a; --punch-ink: #2a1c00; --danger: #ec7a70;
+    --bg: #0f1716; --surface: #1b2725; --ink: #e4eeeb; --muted: #94a9a4; --line: #2a3a38;
+    --done: #3ccf7a; --done-veil: rgba(24, 140, 74, 0.74); --danger: #f07b70;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0e1918; --card: #15231f; --ink: #e3eeeb; --muted: #93aaa5;
-  --line: #26393a; --punch: #f0b43a; --punch-ink: #2a1c00; --danger: #ec7a70;
+  --bg: #0f1716; --surface: #1b2725; --ink: #e4eeeb; --muted: #94a9a4; --line: #2a3a38;
+  --done: #3ccf7a; --done-veil: rgba(24, 140, 74, 0.74); --danger: #f07b70;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 body {
-  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body);
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 28px 56px;
+  padding-block: 28px 48px;
+  -webkit-tap-highlight-color: transparent;
 }
 [hidden] { display: none !important; }
-.wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
 
-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-h1 { font: 700 2.1rem/1.05 var(--display); margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
-.stamp {
-  font: 500 0.78rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
-  color: var(--muted); border: 1.5px dashed var(--line); border-radius: 6px; padding: 7px 9px;
-  white-space: nowrap;
-}
-.tally { display: flex; align-items: center; gap: 12px; }
-.holes { display: flex; gap: 6px; flex-wrap: wrap; }
-.hole { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); }
-.hole.on { background: var(--punch); border-color: var(--punch); }
-.tally-text { font: 500 0.85rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+header { display: flex; flex-direction: column; gap: 4px; }
+.date { font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+h1 { font: 700 2rem/1.05 var(--display); margin: 0; letter-spacing: -0.02em; }
+.progress { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--done); border-radius: 3px; transition: width .3s ease; }
+.count { font: 500 0.8rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.game { display: flex; align-items: stretch; border-top: 1px dashed var(--line); }
-.game:first-child { border-top: 0; }
-.game a.play {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
-  padding: 14px 16px; color: inherit; text-decoration: none;
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 12px; }
+@media (min-width: 460px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.app {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0;
+  color: inherit; text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
+  position: relative;
 }
-.game a.play:hover .name, .game a.play:focus-visible .name { text-decoration: underline; text-underline-offset: 3px; }
-.game a.play:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--punch); outline-offset: 2px; }
-.name { font: 600 1.05rem/1.25 var(--body); }
-.note { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
-.game.done .name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--punch); text-decoration-thickness: 2px; }
-.punch {
-  flex: none; width: 64px; border: 0; border-left: 1px dashed var(--line); background: transparent;
-  cursor: pointer; display: grid; place-items: center; color: var(--muted);
+.icon {
+  position: relative; width: 100%; max-width: 68px; aspect-ratio: 1; border-radius: 23%;
+  background: #ffffff; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.05);
+  display: grid; place-items: center; transition: transform .12s ease;
 }
-.punch span {
-  width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line);
-  display: grid; place-items: center; font: 700 0.8rem var(--mono); transition: transform .15s ease;
+.icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.icon .letter { font: 700 1.6rem var(--display); color: #ffffff; width: 100%; height: 100%; display: grid; place-items: center; }
+.app:active .icon { transform: scale(0.92); }
+.app:focus-visible { outline: none; }
+.app:focus-visible .icon { outline: 3px solid var(--done); outline-offset: 3px; }
+.veil {
+  position: absolute; inset: 0; background: var(--done-veil); display: grid; place-items: center;
+  opacity: 0; transform: scale(1.2); transition: opacity .2s ease, transform .25s cubic-bezier(.2,1.6,.4,1);
 }
-.game.done .punch span { background: var(--punch); border-color: var(--punch); color: var(--punch-ink); transform: scale(1.08); }
-.remove {
-  flex: none; border: 0; border-left: 1px dashed var(--line); background: transparent; color: var(--danger);
-  font: 500 0.8rem var(--body); padding: 0 14px; cursor: pointer;
+.veil svg { width: 52%; height: 52%; }
+.app.done .veil { opacity: 1; transform: scale(1); }
+.label {
+  font: 500 0.74rem/1.2 var(--body); text-align: center; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.empty { padding: 22px 16px; color: var(--muted); text-align: center; }
+.app.done .label { color: var(--done); }
+.x {
+  position: absolute; top: -6px; left: calc(50% - 40px); width: 24px; height: 24px; border-radius: 50%;
+  background: var(--danger); color: #fff; border: 2px solid var(--bg); font: 700 0.8rem/1 var(--body);
+  display: grid; place-items: center; cursor: pointer; z-index: 2; padding: 0;
+}
+.editing .icon { animation: wiggle .3s ease-in-out infinite alternate; }
+.editing .app:nth-child(2n) .icon { animation-delay: -.15s; }
+@keyframes wiggle { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+.add-tile .icon { background: transparent; box-shadow: none; border: 2px dashed var(--muted); color: var(--muted); font: 400 2rem var(--body); }
 
-.toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 button.btn {
-  font: 500 0.88rem var(--body); color: var(--ink); background: var(--card);
-  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  font: 500 0.88rem var(--body); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer;
 }
 button.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button.btn:focus-visible, input:focus-visible, .chip:focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
 
-section.add { display: flex; flex-direction: column; gap: 14px; }
-h2 { font: 700 1.15rem var(--display); margin: 0; }
-.label { font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+section.add { display: flex; flex-direction: column; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+h2 { font: 700 1.1rem var(--display); margin: 0; }
+.sub { font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
 @media (max-width: 480px) { form { grid-template-columns: 1fr; } }
 input {
-  font: 400 0.95rem var(--body); color: var(--ink); background: var(--card);
+  font: 400 0.95rem var(--body); color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; min-width: 0;
 }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
-  font: 500 0.85rem var(--body); color: var(--ink); background: transparent;
-  border: 1px dashed var(--muted); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; font: 500 0.85rem var(--body); color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; cursor: pointer;
 }
-.chip:hover { border-style: solid; }
-.chip b { color: var(--punch); font-weight: 700; margin-right: 2px; }
-footer { color: var(--muted); font-size: 0.8rem; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.chip img, .chip .mini { width: 22px; height: 22px; border-radius: 6px; background: #fff; object-fit: cover; }
+.chip .mini { display: grid; place-items: center; color: #fff; font: 700 0.7rem var(--display); }
+footer { color: var(--muted); font-size: 0.8rem; text-align: center; text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { *, .editing .icon { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
+    <div class="date" id="date"></div>
     <h1>Daily Punch Card</h1>
-    <div class="stamp" id="date"></div>
+    <div class="progress">
+      <div class="bar"><i id="bar"></i></div>
+      <div class="count" id="count"></div>
+    </div>
   </header>
 
-  <div class="tally">
-    <div class="holes" id="holes"></div>
-    <div class="tally-text" id="tally"></div>
-  </div>
-
-  <div class="card" id="list"></div>
+  <div class="grid" id="grid"></div>
 
   <div class="toolbar">
-    <button class="btn" id="edit" type="button">Edit games</button>
-    <button class="btn" id="reset" type="button">Clear today's punches</button>
+    <button class="btn" id="edit" type="button">Edit</button>
   </div>
 
   <section class="add" id="addSection" hidden>
     <h2>Add a game</h2>
     <form id="addForm">
       <input id="addName" placeholder="Name" required autocomplete="off">
-      <input id="addUrl" placeholder="https://…" required autocomplete="off" inputmode="url">
+      <input id="addUrl" placeholder="Link, e.g. wordle.com" required autocomplete="off" inputmode="url">
       <button class="btn primary" type="submit">Add</button>
     </form>
-    <div class="label">Jog your memory</div>
+    <div class="sub">Jog your memory</div>
     <div class="chips" id="chips"></div>
   </section>
 
-  <footer>Tap a game to play it and it gets punched. Tap the circle to undo. Punches reset at midnight. Your list is saved in this browser.</footer>
+  <footer id="hint"></footer>
 </div>
 
 <script>
 (function () {
   const DEFAULTS = [
-    { id: "routle", name: "Muni Routle", url: "https://www.sfmta.com/routle", note: "Guess the Muni route from its shape" },
-    { id: "evoguess", name: "EvoGuess", url: "https://evoguess.site/", note: "Which animal is the closer relative?" },
-    { id: "metazooa", name: "Metazooa", url: "https://metazooa.com/", note: "Find the mystery animal on the tree of life" }
+    { id: "routle", name: "Muni Routle", url: "https://www.sfmta.com/routle", icon: "icons/routle.png" },
+    { id: "evoguess", name: "EvoGuess", url: "https://evoguess.site/", icon: "icons/evoguess.png" },
+    { id: "metazooa", name: "Metazooa", url: "https://metazooa.com/", icon: "icons/metazooa.png" }
   ];
   const SUGGESTIONS = [
-    { name: "Metafloora", url: "https://metafloora.com/", note: "Metazooa, but plants" },
-    { name: "Wordle", url: "https://www.nytimes.com/games/wordle/index.html", note: "Five letters, six tries" },
-    { name: "Connections", url: "https://www.nytimes.com/games/connections", note: "Four groups of four" },
-    { name: "Strands", url: "https://www.nytimes.com/games/strands", note: "Themed word search" },
-    { name: "The Mini", url: "https://www.nytimes.com/crosswords/game/mini", note: "Tiny crossword" },
-    { name: "Worldle", url: "https://worldle.teuteuf.fr/", note: "Guess the country's outline" },
-    { name: "Globle", url: "https://globle-game.com/", note: "Hot/cold country guessing" },
-    { name: "Travle", url: "https://travle.earth/", note: "Connect two countries" },
-    { name: "Tradle", url: "https://games.oec.world/en/tradle/", note: "Guess the country from its exports" },
-    { name: "TimeGuessr", url: "https://timeguessr.com/", note: "Where and when was this photo?" },
-    { name: "Framed", url: "https://framed.wtf/", note: "Guess the movie from frames" },
-    { name: "Bandle", url: "https://bandle.app/", note: "Guess the song, one instrument at a time" },
-    { name: "Costcodle", url: "https://costcodle.com/", note: "Guess the Costco price" },
-    { name: "Waffle", url: "https://wafflegame.net/", note: "Swap letters into words" },
-    { name: "Nerdle", url: "https://nerdlegame.com/", note: "Wordle for equations" },
-    { name: "Contexto", url: "https://contexto.me/", note: "Find the secret word by meaning" }
+    { name: "Metafloora", url: "https://metafloora.com/", color: "#3f7d3a" },
+    { name: "Wordle", url: "https://www.nytimes.com/games/wordle/index.html", icon: "icons/wordle.png" },
+    { name: "Connections", url: "https://www.nytimes.com/games/connections", icon: "icons/connections.png" },
+    { name: "Strands", url: "https://www.nytimes.com/games/strands", icon: "icons/nyt.png" },
+    { name: "The Mini", url: "https://www.nytimes.com/crosswords/game/mini", icon: "icons/nyt.png" },
+    { name: "Worldle", url: "https://worldle.teuteuf.fr/", icon: "icons/worldle.png" },
+    { name: "Globle", url: "https://globle-game.com/", icon: "icons/globle.png" },
+    { name: "Travle", url: "https://travle.earth/", icon: "icons/travle.png" },
+    { name: "Tradle", url: "https://games.oec.world/en/tradle/", icon: "icons/tradle.png" },
+    { name: "TimeGuessr", url: "https://timeguessr.com/", icon: "icons/timeguessr.png" },
+    { name: "Framed", url: "https://framed.wtf/", icon: "icons/framed.png" },
+    { name: "Bandle", url: "https://bandle.app/", icon: "icons/bandle.png" },
+    { name: "Costcodle", url: "https://costcodle.com/", icon: "icons/costcodle.png" },
+    { name: "Waffle", url: "https://wafflegame.net/", icon: "icons/waffle.png" },
+    { name: "Nerdle", url: "https://nerdlegame.com/", icon: "icons/nerdle.png" },
+    { name: "Contexto", url: "https://contexto.me/", icon: "icons/contexto.png" }
   ];
+  const TILE_COLORS = ["#2f6f8f", "#8a4fb0", "#c0573a", "#3f7d3a", "#b0802a", "#355caa", "#a33d6b"];
 
-  const KEY_GAMES = "punchcard.games.v1";
+  const KEY_GAMES = "punchcard.games.v2";
   const KEY_PLAYED = "punchcard.played.v1";
-  const load = (k, fallback) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
+  const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const host = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
 
   let games = load(KEY_GAMES, null) || DEFAULTS.slice();
   let played = load(KEY_PLAYED, { date: today(), ids: [] });
@@ -186,77 +193,103 @@ footer { color: var(--muted); font-size: 0.8rem; }
   function freshPlayed() { if (played.date !== today()) { played = { date: today(), ids: [] }; save(KEY_PLAYED, played); } }
   function setPlayed(id, on) {
     freshPlayed();
-    const s = new Set(played.ids);
-    on ? s.add(id) : s.delete(id);
-    played.ids = [...s];
-    save(KEY_PLAYED, played);
-    render();
+    const s = new Set(played.ids); on ? s.add(id) : s.delete(id);
+    played.ids = [...s]; save(KEY_PLAYED, played); render();
   }
 
   const $ = (id) => document.getElementById(id);
-  const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); kids.forEach(k => n.append(k)); return n; };
+  const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); kids.forEach(k => k && n.append(k)); return n; };
+
+  function letterTile(g, cls) {
+    const color = g.color || TILE_COLORS[[...g.name].reduce((a, c) => a + c.charCodeAt(0), 0) % TILE_COLORS.length];
+    const t = el("span", { className: cls, textContent: g.name.trim().charAt(0).toUpperCase() });
+    t.style.background = color;
+    return t;
+  }
+  // Built-in games ship their icon; added games try the site's favicon, then fall back to a letter tile.
+  function iconFor(g, cls) {
+    if (!g.icon && g.color) return letterTile(g, cls);
+    const src = g.icon || (host(g.url) ? "https://www.google.com/s2/favicons?sz=128&domain=" + host(g.url) : "");
+    if (!src) return letterTile(g, cls);
+    const img = el("img", { src, alt: "", loading: "lazy" });
+    img.addEventListener("error", () => img.replaceWith(letterTile(g, cls)));
+    return img;
+  }
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   function render() {
     freshPlayed();
-    const d = new Date();
-    $("date").textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-
-    const list = $("list");
-    list.replaceChildren();
-    if (!games.length) list.append(el("div", { className: "empty", textContent: "No games yet. Tap Edit games to add some." }));
+    $("date").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     const done = new Set(played.ids);
+    const grid = $("grid");
+    grid.className = "grid" + (editing ? " editing" : "");
+    grid.replaceChildren();
+
     games.forEach(g => {
-      const row = el("div", { className: "game" + (done.has(g.id) ? " done" : "") });
-      const a = el("a", { className: "play", href: g.url, target: "_blank", rel: "noopener" },
-        el("span", { className: "name", textContent: g.name }),
-        el("span", { className: "note", textContent: g.note || g.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") }));
-      a.addEventListener("click", () => setTimeout(() => setPlayed(g.id, true), 0));
-      row.append(a);
+      const isDone = done.has(g.id);
+      const icon = el("span", { className: "icon" }, iconFor(g, "letter"));
+      const veil = el("span", { className: "veil", innerHTML: CHECK });
+      icon.append(veil);
+      const label = el("span", { className: "label", textContent: g.name });
+      let tile;
       if (editing) {
-        const rm = el("button", { className: "remove", type: "button", textContent: "Remove" });
-        rm.setAttribute("aria-label", "Remove " + g.name);
-        rm.addEventListener("click", () => { games = games.filter(x => x.id !== g.id); save(KEY_GAMES, games); render(); });
-        row.append(rm);
+        tile = el("button", { className: "app" + (isDone ? " done" : ""), type: "button" }, icon, label);
+        tile.setAttribute("aria-label", (isDone ? "Unmark " : "Mark ") + g.name + " as played");
+        tile.addEventListener("click", () => setPlayed(g.id, !isDone));
+        const x = el("button", { className: "x", type: "button", textContent: "✕" });
+        x.setAttribute("aria-label", "Remove " + g.name);
+        x.addEventListener("click", (e) => { e.stopPropagation(); games = games.filter(v => v.id !== g.id); save(KEY_GAMES, games); render(); });
+        const wrap = el("div", { className: "app-wrap" }, tile, x);
+        wrap.style.position = "relative";
+        grid.append(wrap);
       } else {
-        const p = el("button", { className: "punch", type: "button" }, el("span", { textContent: done.has(g.id) ? "✓" : "" }));
-        p.setAttribute("aria-label", (done.has(g.id) ? "Unmark " : "Mark ") + g.name + " as played");
-        p.setAttribute("aria-pressed", done.has(g.id));
-        p.addEventListener("click", () => setPlayed(g.id, !done.has(g.id)));
-        row.append(p);
+        tile = el("a", { className: "app" + (isDone ? " done" : ""), href: g.url, target: "_blank", rel: "noopener" }, icon, label);
+        tile.setAttribute("aria-label", g.name + (isDone ? ", played today" : ""));
+        tile.addEventListener("click", () => setTimeout(() => setPlayed(g.id, true), 0));
+        grid.append(tile);
       }
-      list.append(row);
     });
 
-    const count = games.filter(g => done.has(g.id)).length;
-    $("holes").replaceChildren(...games.map((g, i) => el("span", { className: "hole" + (i < count ? " on" : "") })));
-    $("tally").textContent = count === games.length && games.length ? "All " + count + " played" : count + " of " + games.length + " played";
+    if (!editing) {
+      const add = el("button", { className: "app add-tile", type: "button" }, el("span", { className: "icon", textContent: "+" }), el("span", { className: "label", textContent: "Add" }));
+      add.addEventListener("click", () => { editing = true; render(); $("addName").focus(); });
+      grid.append(add);
+    }
 
-    $("edit").textContent = editing ? "Done editing" : "Edit games";
+    const n = games.filter(g => done.has(g.id)).length;
+    $("count").textContent = games.length && n === games.length ? "All done" : n + " of " + games.length;
+    $("bar").style.width = games.length ? (100 * n / games.length) + "%" : "0";
+
+    $("edit").textContent = editing ? "Done" : "Edit";
+    $("edit").classList.toggle("primary", editing);
     $("addSection").hidden = !editing;
+    $("hint").textContent = editing
+      ? "Tap an icon to check or uncheck it. Tap ✕ to remove a game."
+      : "Tap a game to play. It gets a green check, and checks clear at midnight.";
+
     const have = new Set(games.map(g => g.url));
     $("chips").replaceChildren(...SUGGESTIONS.filter(s => !have.has(s.url)).map(s => {
-      const c = el("button", { className: "chip", type: "button", title: s.note }, el("b", { textContent: "+" }), s.name);
-      c.addEventListener("click", () => addGame(s.name, s.url, s.note));
+      const c = el("button", { className: "chip", type: "button" }, iconFor(s, "mini"), s.name);
+      c.setAttribute("aria-label", "Add " + s.name);
+      c.addEventListener("click", () => addGame(s));
       return c;
     }));
   }
 
-  function addGame(name, url, note) {
+  function addGame(g) {
+    let url = g.url.trim();
     if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-    games.push({ id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, url, note: note || "" });
-    save(KEY_GAMES, games);
-    render();
+    games.push({ id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: g.name.trim(), url, icon: g.icon, color: g.color });
+    save(KEY_GAMES, games); render();
   }
 
   $("edit").addEventListener("click", () => { editing = !editing; render(); });
-  $("reset").addEventListener("click", () => { played = { date: today(), ids: [] }; save(KEY_PLAYED, played); render(); });
   $("addForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const n = $("addName").value.trim(), u = $("addUrl").value.trim();
-    if (!n || !u) return;
-    addGame(n, u);
-    $("addName").value = ""; $("addUrl").value = "";
-    $("addName").focus();
+    const name = $("addName").value.trim(), url = $("addUrl").value.trim();
+    if (!name || !url) return;
+    addGame({ name, url });
+    $("addName").value = ""; $("addUrl").value = ""; $("addName").focus();
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
   render();
