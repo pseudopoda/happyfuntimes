@@ -157,7 +157,8 @@ footer { color: var(--muted); font-size: 0.8rem; text-align: center; text-wrap: 
   const DEFAULTS = [
     { id: "routle", name: "Muni Routle", url: "https://www.sfmta.com/routle", icon: "icons/routle.png" },
     { id: "evoguess", name: "EvoGuess", url: "https://evoguess.site/", icon: "icons/evoguess.png" },
-    { id: "metazooa", name: "Metazooa", url: "https://metazooa.com/", icon: "icons/metazooa.png" }
+    { id: "metazooa", name: "Metazooa", url: "https://metazooa.com/", icon: "icons/metazooa.png" },
+    { id: "cagey", name: "Cagey", url: "cagey.html", icon: "icons/cagey.png" }
   ];
   const SUGGESTIONS = [
     { name: "Metafloora", url: "https://metafloora.com/", color: "#3f7d3a" },
@@ -187,6 +188,13 @@ footer { color: var(--muted); font-size: 0.8rem; text-align: center; text-wrap: 
   const host = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
 
   let games = load(KEY_GAMES, null) || DEFAULTS.slice();
+  // Built-in games added after someone saved their list show up once; removing one keeps it gone.
+  const KEY_SEEN = "punchcard.seenDefaults.v1";
+  const seen = new Set(load(KEY_SEEN, ["routle", "evoguess", "metazooa"]));
+  DEFAULTS.forEach(d => { if (!seen.has(d.id) && !games.some(g => g.id === d.id)) games.push({ ...d }); seen.add(d.id); });
+  // Keep built-in games pointing at their current link and icon.
+  games = games.map(g => { const d = DEFAULTS.find(x => x.id === g.id); return d ? { ...g, url: d.url, icon: d.icon } : g; });
+  save(KEY_GAMES, games); save(KEY_SEEN, [...seen]);
   let played = load(KEY_PLAYED, { date: today(), ids: [] });
   let editing = false;
 
