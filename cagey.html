@@ -31,19 +31,21 @@
   --err: #d6343a;
   --err-bg: #fbe3e4;
   --btn: #e9edf6;
+  --coach: #e7a400;
+  --coach-bg: #fff3cf;
   --font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #10141d; --board: #1a2030; --ink: #e5e9f3; --muted: #8e98b0; --thin: #303a52; --wall: #c7cfe3;
     --accent: #6b9bff; --accent-ink: #0d1424; --hl-peer: #222b40; --hl-cage: #1f2639; --hl-same: #2d3f66; --hl-sel: #35508a;
-    --err: #ff6b6f; --err-bg: #3b2025; --btn: #232b3e; color-scheme: dark;
+    --err: #ff6b6f; --err-bg: #3b2025; --btn: #232b3e; --coach: #ffc53d; --coach-bg: #3a3118; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #10141d; --board: #1a2030; --ink: #e5e9f3; --muted: #8e98b0; --thin: #303a52; --wall: #c7cfe3;
   --accent: #6b9bff; --accent-ink: #0d1424; --hl-peer: #222b40; --hl-cage: #1f2639; --hl-same: #2d3f66; --hl-sel: #35508a;
-  --err: #ff6b6f; --err-bg: #3b2025; --btn: #232b3e; color-scheme: dark;
+  --err: #ff6b6f; --err-bg: #3b2025; --btn: #232b3e; --coach: #ffc53d; --coach-bg: #3a3118; color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
 html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -153,6 +155,14 @@ h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
 .stats span { font-size: 12px; color: var(--muted); }
 .sheet-actions { display: flex; gap: 8px; }
 .sheet-actions .pill { flex: 1; padding: 12px; }
+.cell.hint-focus { background: var(--coach-bg); }
+.cell.hint-target { box-shadow: inset 0 0 0 3px var(--coach); }
+.coach { background: var(--board); border: 2px solid var(--coach); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.coach-skill { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--coach-bg); border-radius: 999px; padding: 3px 10px; }
+.coach-text { margin: 0; font-size: 15px; }
+.coach-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.coach-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.coach-actions .pill { padding: 8px 14px; font-size: 14px; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--board); padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 15px; z-index: 30; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -181,6 +191,16 @@ h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
   </div>
 
   <div class="panel" id="panel">
+    <div class="coach" id="coach" hidden aria-live="polite">
+      <span class="coach-skill" id="coachSkill"></span>
+      <p class="coach-text" id="coachText"></p>
+      <ol class="coach-steps" id="coachSteps" hidden></ol>
+      <div class="coach-actions">
+        <button class="pill" id="coachMore" type="button">Show me why</button>
+        <button class="pill primary" id="coachApply" type="button" hidden>Fill it in</button>
+        <button class="pill" id="coachClose" type="button">Got it</button>
+      </div>
+    </div>
     <div class="tools">
       <button class="tool" id="undoBtn" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></span>Undo</button>
       <button class="tool" id="eraseBtn" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h13"/><path d="M5.5 15.5l9-9a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L12 19H8.5z"/><path d="M10 11l5 5"/></svg></span>Erase</button>
@@ -189,7 +209,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
     </div>
     <div class="pad" id="pad"></div>
     <button class="newgame-btn" id="newBtn" type="button">New game</button>
-    <p class="howto">Fill every row and column with 1 to <span id="howN">6</span>, no repeats. Each outlined cage must make its clue with the operation shown: 12× means the cells multiply to 12. Subtraction and division cages use the larger number first.</p>
+    <p class="howto">Fill every row and column with 1 to <span id="howN">6</span>, no repeats. Each outlined cage must make its clue with the operation shown: 12× means the cells multiply to 12. Subtraction and division cages use the larger number first. Stuck? Hint points you at the next logical step and explains the technique.</p>
   </div>
 </div>
 
@@ -453,9 +473,264 @@ var Engine = (function () {
     return best ? best.p : null;
   }
 
-  return { generate, solve, fits };
+  return { generate, solve, fits, tuples };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
+</script>
+
+<script id="coach-engine">
+/* Coach: finds the simplest next deduction on the current board and explains it as a skill. */
+var Coach = (function () {
+  const OPS = { "+": "+", "-": "−", "x": "×", "/": "÷", "": "" };
+  const bit = (v) => 1 << v;
+  const bits = (m) => { const o = []; for (let v = 1; v <= 9; v++) if (m & (1 << v)) o.push(v); return o; };
+  const pc = (m) => { let c = 0; while (m) { m &= m - 1; c++; } return c; };
+  const list = (a, word) => a.length < 2 ? String(a[0]) : a.slice(0, -1).join(", ") + " " + (word || "and") + " " + a[a.length - 1];
+  const cache = new WeakMap();
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  function analyze(G) {
+    const n = G.n, N = n * n, full = (1 << (n + 1)) - 2;
+    const R = (i) => (i / n) | 0, C = (i) => i % n;
+    const where = (i) => `row ${R(i) + 1}, column ${C(i) + 1}`;
+    const clue = (k) => { const c = G.cages[k]; return c.cells.length === 1 || G.hidden ? String(c.t) : c.t + OPS[c.op]; };
+    const cageName = (k) => `the ${clue(k)} cage`;
+    const lines = [];
+    for (let r = 0; r < n; r++) lines.push({ kind: "row", name: `row ${r + 1}`, cells: [...Array(n)].map((_, j) => r * n + j) });
+    for (let c = 0; c < n; c++) lines.push({ kind: "column", name: `column ${c + 1}`, cells: [...Array(n)].map((_, j) => j * n + c) });
+    const rowLine = (i) => lines[R(i)], colLine = (i) => lines[n + C(i)];
+    const lineOfCage = (k) => {
+      const cells = G.cages[k].cells, out = [];
+      if (cells.every((c) => R(c) === R(cells[0]))) out.push(rowLine(cells[0]));
+      if (cells.every((c) => C(c) === C(cells[0]))) out.push(colLine(cells[0]));
+      return out;
+    };
+
+    // 1. A wrong digit on the board comes first.
+    for (let i = 0; i < N; i++) {
+      const v = G.vals[i];
+      if (!v || v === G.sol[i]) continue;
+      const twin = [...rowLine(i).cells, ...colLine(i).cells].find((j) => j !== i && G.vals[j] === v);
+      const k = G.cageOf[i];
+      let why;
+      if (twin !== undefined) why = `There's already a ${v} in ${R(twin) === R(i) ? rowLine(i).name : colLine(i).name}. Each number appears once per row and column.`;
+      else if (G.cages[k].cells.every((c) => G.vals[c])) why = `With a ${v} here, ${cageName(k)} doesn't make ${G.cages[k].t}.`;
+      else why = `A ${v} here looks fine on its own, but follow it through and ${cageName(k)} or a nearby row runs out of options. Erase it and look for a firmer step.`;
+      return { skill: "Spot the mistake", nudge: `Something on the board doesn't fit. Take another look at ${rowLine(i).name} and ${colLine(i).name}.`,
+        steps: [why], focus: [i], target: i, action: "erase", nudgeFocus: [...rowLine(i).cells, ...colLine(i).cells] };
+    }
+
+    const vals = G.vals.map((v, i) => (v === G.sol[i] ? v : 0));
+    if (vals.every((v) => v)) return null;
+    const rowHas = new Array(n).fill(0), colHas = new Array(n).fill(0);
+    vals.forEach((v, i) => { if (v) { rowHas[R(i)] |= bit(v); colHas[C(i)] |= bit(v); } });
+    const base = vals.map((v, i) => (v ? 0 : full & ~(rowHas[R(i)] | colHas[C(i)])));
+    const place = (i, h) => Object.assign({ target: i, value: G.sol[i], action: "place" }, h);
+
+    let T = cache.get(G.cages);
+    if (!T) { T = G.cages.map((c) => Engine.tuples(n, c.cells, c.op, c.t, G.hidden)); cache.set(G.cages, T); }
+    const consistent = (k, cand) => {
+      const cells = G.cages[k].cells, sz = cells.length, tp = T[k], out = [];
+      for (let o = 0; o < tp.length; o += sz) {
+        let ok = true;
+        for (let p = 0; p < sz; p++) { const c = cells[p], v = tp[o + p]; if (vals[c] ? vals[c] !== v : !(cand[c] & bit(v))) { ok = false; break; } }
+        if (ok) out.push(Array.from(tp.slice(o, o + sz)));
+      }
+      return out;
+    };
+    const comboText = (k, tuples) => {
+      const op = G.cages[k].op, seen = new Set(), out = [];
+      for (const t of tuples) {
+        const s = [...t].sort((a, b) => b - a);
+        const txt = G.hidden ? s.join(" & ") : op === "+" ? [...s].reverse().join("+") : op === "x" ? [...s].reverse().join("×") : op === "-" ? `${s[0]}−${s[1]}` : op === "/" ? `${s[0]}÷${s[1]}` : s.join(" & ");
+        if (!seen.has(txt)) { seen.add(txt); out.push(txt); }
+      }
+      return out;
+    };
+    const comboList = (arr) => arr.length > 6 ? arr.slice(0, 5).join(", ") + ` and ${arr.length - 5} more` : list(arr, "or");
+
+    // 2. One-cell cages.
+    for (let k = 0; k < G.cages.length; k++) {
+      const c = G.cages[k];
+      if (c.cells.length === 1 && !vals[c.cells[0]]) {
+        const i = c.cells[0];
+        return place(i, { skill: "Free cell", nudge: "Some cages are a single cell. Those hand you their number.",
+          steps: [`The cage at ${where(i)} is one cell with the clue ${c.t}, so that cell is simply ${c.t}.`], focus: [i], nudgeFocus: [i] });
+      }
+    }
+
+    // 3. A cage with one empty cell left: do the arithmetic.
+    if (!G.hidden) for (let k = 0; k < G.cages.length; k++) {
+      const c = G.cages[k], empty = c.cells.filter((x) => !vals[x]);
+      if (c.cells.length < 2 || empty.length !== 1) continue;
+      const i = empty[0], x = G.sol[i], known = c.cells.filter((y) => vals[y]).map((y) => vals[y]);
+      let step;
+      if (c.op === "+") { const s = known.reduce((a, b) => a + b, 0); step = `The cage must add to ${c.t}. The other cells already add to ${s}, so this one is ${c.t} − ${s} = ${x}.`; }
+      else if (c.op === "x") { const p = known.reduce((a, b) => a * b, 1); step = `The cage must multiply to ${c.t}. The other cells already make ${p}, so this one is ${c.t} ÷ ${p} = ${x}.`; }
+      else {
+        const a = known[0], opts = c.op === "-" ? [a + c.t, a - c.t] : [a * c.t, a / c.t];
+        const fit = opts.filter((v) => Number.isInteger(v) && v >= 1 && v <= n);
+        const live = fit.filter((v) => base[i] & bit(v));
+        if (live.length !== 1) continue;
+        const how = c.op === "-" ? `differ by ${c.t}` : `divide to ${c.t}`;
+        step = `The two cells must ${how}. Next to the ${a}, this cell could be ${list(fit, "or")}` +
+          (fit.length > 1 ? `, but ${fit.find((v) => v !== x)} is already used in its row or column. So it's ${x}.` : `, and that's the only number from 1 to ${n} that works.`);
+      }
+      return place(i, { skill: "Finish the cage", nudge: `${cageName(k)[0].toUpperCase() + cageName(k).slice(1)} is one cell away from done. What does that cell need?`,
+        steps: [step], focus: c.cells, nudgeFocus: c.cells });
+    }
+
+    // 4. A cell with only one number left after checking its row and column.
+    for (let i = 0; i < N; i++) {
+      if (vals[i] || pc(base[i]) !== 1) continue;
+      const rv = bits(rowHas[R(i)]), cv = bits(colHas[C(i)] & ~rowHas[R(i)]);
+      const seenTxt = rv.length && cv.length ? `${cap(rowLine(i).name)} already has ${list(rv)}, and ${colLine(i).name} adds ${list(cv)}.`
+        : rv.length ? `${cap(rowLine(i).name)} already has ${list(rv)}.` : `${cap(colLine(i).name)} already has ${list(cv)}.`;
+      return place(i, { skill: "Last number standing", nudge: `Look at ${where(i)}. Which numbers do its row and column already use?`,
+        steps: [`${seenTxt} That rules out everything except ${G.sol[i]}.`],
+        focus: [...rowLine(i).cells, ...colLine(i).cells].filter((j) => vals[j]).concat(i), nudgeFocus: [i] });
+    }
+
+    // 5. A number with only one possible spot in a row or column.
+    for (const L of lines) {
+      for (let v = 1; v <= n; v++) {
+        const spots = L.cells.filter((c) => !vals[c] && base[c] & bit(v));
+        if (spots.length !== 1 || L.cells.some((c) => vals[c] === v)) continue;
+        const i = spots[0], other = L.kind === "row" ? "column" : "row";
+        const blockers = L.cells.filter((c) => !vals[c] && c !== i).map((c) => (L.kind === "row" ? colLine(c) : rowLine(c)).cells.find((j) => vals[j] === v)).filter((x) => x !== undefined);
+        return place(i, { skill: "Only spot left", nudge: `Pick a number missing from ${L.name}. Where could it go?`,
+          steps: [`${L.name[0].toUpperCase() + L.name.slice(1)} still needs a ${v}. Every other empty cell in it already has a ${v} in its ${other}, so the ${v} must go at ${where(i)}.`],
+          focus: [i, ...blockers], nudgeFocus: L.cells });
+      }
+    }
+
+    // 6. Cage combinations: list the ways to make the clue, keep only those that still fit.
+    for (let k = 0; k < G.cages.length; k++) {
+      const c = G.cages[k], empty = c.cells.filter((x) => !vals[x]);
+      if (c.cells.length < 2 || !empty.length) continue;
+      const live = consistent(k, base);
+      for (const i of empty) {
+        const p = c.cells.indexOf(i), opts = new Set(live.map((t) => t[p]));
+        if (opts.size !== 1 || pc(base[i]) === 1) continue;
+        const sz0 = c.cells.length, all = comboText(k, [...Array(T[k].length / sz0)].map((_, j) => Array.from(T[k].slice(j * sz0, j * sz0 + sz0))));
+        const fits = comboText(k, live);
+        const size = c.cells.length;
+        const first = all.length === 1 ? `The only way to make ${clue(k)} with ${size} cells is ${all[0]}.` : `The ways to make ${clue(k)} with ${size} cells are ${comboList(all)}.`;
+        const second = fits.length < all.length ? ` With what's already in these rows and columns, only ${list(fits, "or")} still works.` : "";
+        return place(i, { skill: "Cage combinations", nudge: `List every way to make ${clue(k)} in this cage. Which ones still fit the board?`,
+          steps: [first + second, `In every version that fits, ${where(i)} gets a ${G.sol[i]}.`], focus: c.cells, nudgeFocus: c.cells });
+      }
+    }
+
+    // 7. Row and column totals: every line adds to 1+…+n and multiplies to n!.
+    if (!G.hidden) {
+      const S = (n * (n + 1)) / 2;
+      let P = 1; for (let v = 2; v <= n; v++) P *= v;
+      for (const L of lines) {
+        for (const op of ["+", "x"]) {
+          const inside = [];
+          for (let k = 0; k < G.cages.length; k++) {
+            const c = G.cages[k];
+            if (c.op === op && c.cells.length > 1 && c.cells.every((x) => L.cells.includes(x)) && c.cells.some((x) => !vals[x])) inside.push(k);
+          }
+          if (!inside.length) continue;
+          const covered = new Set(inside.flatMap((k) => G.cages[k].cells));
+          const rest = L.cells.filter((x) => !covered.has(x) && !vals[x]);
+          if (rest.length !== 1) continue;
+          const i = rest[0], loose = L.cells.filter((x) => !covered.has(x) && vals[x]).map((x) => vals[x]);
+          const parts = inside.map((k) => G.cages[k].t).concat(loose);
+          const total = op === "+" ? parts.reduce((a, b) => a + b, 0) : parts.reduce((a, b) => a * b, 1);
+          const x = op === "+" ? S - total : P / total;
+          if (x !== G.sol[i]) continue;
+          const names = list(inside.map((k) => clue(k))) + (inside.length > 1 ? " cages" : " cage");
+          const looseTxt = loose.length ? ` plus the placed ${list(loose)}` : "";
+          const steps = op === "+"
+            ? [`Every ${L.kind} adds up to ${S}, because it holds 1 through ${n} once each.`,
+               `${L.name[0].toUpperCase() + L.name.slice(1)} has the ${names} sitting entirely inside it${looseTxt}. Together that's ${parts.join(" + ")} = ${total}.`,
+               `So the one cell left over must be ${S} − ${total} = ${x}.`]
+            : [`Every ${L.kind} multiplies to ${P} (1 × 2 × … × ${n}).`,
+               `${L.name[0].toUpperCase() + L.name.slice(1)} has the ${names} entirely inside it${looseTxt}. Together that's ${parts.join(" × ")} = ${total}.`,
+               `So the one cell left over must be ${P} ÷ ${total} = ${x}.`];
+          return place(i, { skill: op === "+" ? "Row and column sums" : "Row and column products",
+            nudge: op === "+" ? `Every ${L.kind} adds up to ${S}. Which cages sit completely inside ${L.name}?` : `Every ${L.kind} multiplies to ${P}. Which cages sit completely inside ${L.name}?`,
+            steps, focus: L.cells, nudgeFocus: L.cells });
+        }
+      }
+    }
+
+    // 8. Chains: narrow cages, spot pairs and cage-forced numbers, then look for a single again.
+    const cand = base.slice(), chain = [], noted = new Set();
+    const findSingle = () => {
+      for (let i = 0; i < N; i++) if (!vals[i] && pc(cand[i]) === 1 && pc(base[i]) > 1)
+        return { i, text: `That leaves ${where(i)} with only one option: ${bits(cand[i])[0]}.` };
+      for (const L of lines) for (let v = 1; v <= n; v++) {
+        if (L.cells.some((c) => vals[c] === v)) continue;
+        const spots = L.cells.filter((c) => !vals[c] && cand[c] & bit(v));
+        if (spots.length === 1 && pc(cand[spots[0]]) > 1) return { i: spots[0], text: `Now the only place left for the ${v} in ${L.name} is ${where(spots[0])}.` };
+      }
+      return null;
+    };
+    for (let round = 0; round < 6; round++) {
+      let changed = false;
+      for (let k = 0; k < G.cages.length; k++) {
+        const c = G.cages[k], empty = c.cells.filter((x) => !vals[x]);
+        if (!empty.length || c.cells.length < 2) continue;
+        const live = consistent(k, cand);
+        let cut = false;
+        empty.forEach((e) => { const p = c.cells.indexOf(e), m = live.reduce((a, t) => a | bit(t[p]), 0) & cand[e]; if (m !== cand[e]) { cand[e] = m; cut = true; } });
+        if (cut) {
+          changed = true;
+          if (!noted.has("c" + k)) { noted.add("c" + k); chain.push({ cells: c.cells, nudge: `List what ${cageName(k)} can be. Which options survive its rows and columns?`, text: `${cap(cageName(k))} can only be ${list(comboText(k, live), "or")} once you check its rows and columns.` }); }
+        }
+        // A number every combination uses, in a cage that lies along one line, is claimed for that line.
+        for (const L of lineOfCage(k)) {
+          const must = live.length ? live.map((t) => t.reduce((m, v) => m | bit(v), 0)).reduce((a, b) => a & b) : 0;
+          for (const v of bits(must)) {
+            const others = L.cells.filter((x) => !c.cells.includes(x) && !vals[x] && cand[x] & bit(v));
+            if (!others.length) continue;
+            others.forEach((x) => (cand[x] &= ~bit(v)));
+            changed = true;
+            chain.push({ cells: c.cells, nudge: `Which number does every version of ${cageName(k)} need? It sits in a single ${L.kind}.`, text: `Every way to fill ${cageName(k)} uses a ${v}, and the whole cage lies in ${L.name}. So no other cell in ${L.name} can be ${v}.` });
+          }
+        }
+      }
+      for (const L of lines) {
+        const empties = L.cells.filter((x) => !vals[x] && pc(cand[x]) === 2);
+        for (let a = 0; a < empties.length; a++) for (let b = a + 1; b < empties.length; b++) {
+          const m = cand[empties[a]];
+          if (cand[empties[b]] !== m) continue;
+          const others = L.cells.filter((x) => x !== empties[a] && x !== empties[b] && !vals[x] && cand[x] & m);
+          if (!others.length) continue;
+          others.forEach((x) => (cand[x] &= ~m));
+          changed = true;
+          const [p, q] = bits(m);
+          chain.push({ cells: [empties[a], empties[b]], nudge: `Look for two cells in ${L.name} that share the same two options.`, text: `In ${L.name}, two cells can only be ${p} or ${q}. Between them they take both, so no other cell in ${L.name} can be ${p} or ${q}.` });
+        }
+      }
+      const s = findSingle();
+      if (s) {
+        const i = s.i, peers = new Set([...rowLine(i).cells, ...colLine(i).cells, ...G.cages[G.cageOf[i]].cells]);
+        let used = chain.filter((st) => st.cells.some((x) => peers.has(x)));
+        if (!used.length) used = chain;
+        used = used.slice(-3);
+        const focus = [...new Set(used.flatMap((st) => st.cells))].concat(i);
+        return place(i, { skill: used.length > 1 ? "Chain of deductions" : "Cage combinations",
+          nudge: used.length ? used[0].nudge : `Look around ${where(i)}.`,
+          steps: [...used.map((st) => st.text), s.text], focus, nudgeFocus: used.length ? used[0].cells : [i] });
+      }
+      if (!changed) break;
+    }
+
+    // 9. Nothing simple: point at the tightest cell.
+    let best = -1;
+    for (let i = 0; i < N; i++) if (!vals[i] && (best < 0 || pc(cand[i]) < pc(cand[best]))) best = i;
+    return place(best, { skill: "Try a guess", nudge: `No single pattern cracks this yet. ${where(best)[0].toUpperCase() + where(best).slice(1)} has the fewest options.`,
+      steps: [`${where(best)[0].toUpperCase() + where(best).slice(1)} is down to ${list(bits(cand[best]), "or")}. Pencil those in as notes, try one, and see whether anything breaks.`, `The answer here is ${G.sol[best]}.`],
+      focus: [best], nudgeFocus: [best] });
+  }
+
+  return { analyze };
+})();
 </script>
 
 <script>
@@ -472,6 +747,7 @@ if (typeof module !== "undefined") module.exports = Engine;
 
   let G = null;           // current game
   let sel = 0, notesMode = false, paused = false, undo = [];
+  let coach = null;     // open coach hint: { h, tier, focus }
 
   function newState(p) {
     const N = p.n * p.n;
@@ -485,7 +761,7 @@ if (typeof module !== "undefined") module.exports = Engine;
   function startGame(n, level, ops, sample) {
     const p = Engine.generate(n, level, !ops);
     if (!p) { toast("Couldn't build that puzzle. Try again."); return; }
-    G = newState(p); undo = []; sel = 0; notesMode = false; paused = false;
+    G = newState(p); undo = []; sel = 0; notesMode = false; paused = false; coach = null; showCoach();
     if (sample) {
       const order = [...G.cages].sort((a, b) => a.cells.length - b.cells.length);
       order.slice(0, Math.ceil(order.length * 0.35)).forEach(c => c.cells.forEach(i => { G.vals[i] = G.sol[i]; G.locked[i] = settings.autoCheck; }));
@@ -564,7 +840,8 @@ if (typeof module !== "undefined") module.exports = Engine;
         (hl && G.cageOf[i] === sk ? " cage" : "") +
         (hl && (r === sr || c === sc) ? " peer" : "") +
         (hl && sv && v === sv ? " same" : "") +
-        (i === sel ? " sel" : "") + (wrong ? " wrong" : "") + (dup ? " dup" : "") + (G.locked[i] ? " locked" : "");
+        (i === sel ? " sel" : "") + (wrong ? " wrong" : "") + (dup ? " dup" : "") + (G.locked[i] ? " locked" : "") +
+        (coach && coach.focus.has(i) ? " hint-focus" : "") + (coach && coach.tier > 1 && coach.h.target === i ? " hint-target" : "");
       el.querySelector(".val").textContent = v || "";
       const nt = el.querySelector(".notes");
       let s = "";
@@ -603,6 +880,7 @@ if (typeof module !== "undefined") module.exports = Engine;
 
   function input(v) {
     if (!active()) return;
+    if (coach && !notesMode) closeCoach();
     const i = sel;
     if (G.locked[i]) return;
     if (notesMode) {
@@ -626,24 +904,57 @@ if (typeof module !== "undefined") module.exports = Engine;
   }
 
   function erase() {
+    if (coach) closeCoach();
     if (!active() || G.locked[sel] || (!G.vals[sel] && !G.notes[sel])) return;
     record([sel]); G.vals[sel] = 0; G.notes[sel] = 0; save(); render();
   }
 
+  // Coach hints: a nudge first, then the reasoning, then the move.
+  function showCoach() {
+    const box = $("coach");
+    if (!coach) { box.hidden = true; return; }
+    const h = coach.h;
+    box.hidden = false;
+    $("coachSkill").textContent = h.skill;
+    $("coachText").textContent = coach.tier === 1 ? h.nudge : "Here's the reasoning:";
+    const ol = $("coachSteps");
+    ol.hidden = coach.tier === 1;
+    ol.replaceChildren(...h.steps.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+    $("coachMore").hidden = coach.tier > 1;
+    $("coachApply").hidden = coach.tier === 1;
+    $("coachApply").textContent = h.action === "erase" ? "Erase it" : "Fill it in";
+  }
   function hint() {
     if (!active()) return;
-    let i = sel;
-    if (G.vals[i] === G.sol[i]) {
-      i = G.vals.findIndex((v, j) => v !== G.sol[j]);
-      if (i < 0) return;
-      sel = i;
-    }
-    record([i]); G.vals[i] = G.sol[i]; G.notes[i] = 0; G.locked[i] = true; G.hints++;
-    checkWin(); save(); render();
+    if (coach) { if (coach.tier === 1) more(); else applyHint(); return; }
+    const h = Coach.analyze(G);
+    if (!h) return;
+    coach = { h, tier: 1, focus: new Set(h.nudgeFocus) };
+    G.hints++;
+    G.skills = G.skills || {};
+    G.skills[h.skill] = (G.skills[h.skill] || 0) + 1;
+    save(); render(); showCoach();
   }
+  function more() {
+    if (!coach) return;
+    coach.tier = 2; coach.focus = new Set(coach.h.focus);
+    sel = coach.h.target; render(); showCoach();
+  }
+  function closeCoach() { coach = null; showCoach(); if (G) render(); }
+  function applyHint() {
+    if (!coach || !active()) return;
+    const h = coach.h; closeCoach();
+    sel = h.target;
+    if (h.action === "erase") { G.locked[sel] = false; erase(); return; }
+    const keep = notesMode; notesMode = false; input(h.value); notesMode = keep; render();
+  }
+  $("coachMore").onclick = more;
+  $("coachApply").onclick = applyHint;
+  $("coachClose").onclick = closeCoach;
 
   function doUndo() {
     if (!active() || !undo.length) return;
+    if (coach) closeCoach();
     const step = undo.pop();
     step.forEach(([i, v, nt, lk]) => { G.vals[i] = v; G.notes[i] = nt; G.locked[i] = lk; });
     sel = step[0][0]; save(); render();
@@ -671,7 +982,8 @@ if (typeof module !== "undefined") module.exports = Engine;
     $("endBody").innerHTML = `<div class="big-time">${fmt(G.time)}</div>
       <div class="stats"><div><b>${fmt(s.best)}</b><span>${isBest ? "New best" : "Best time"}</span></div>
       <div><b>${s.wins}</b><span>Solved at this level</span></div>
-      <div><b>${G.mistakes + G.hints}</b><span>Mistakes + hints</span></div></div>`;
+      <div><b>${G.mistakes + G.hints}</b><span>Mistakes + hints</span></div></div>` +
+      (G.skills && Object.keys(G.skills).length ? `<p style="margin:12px 0 0;color:var(--muted);font-size:14px">Skills you leaned on: ${Object.entries(G.skills).map(([k, c]) => k + (c > 1 ? " ×" + c : "")).join(", ")}.</p>` : "");
     $("endActions").innerHTML = `<button class="pill" type="button" id="endClose">Look at board</button><button class="pill primary" type="button" id="endNew">New game</button>`;
     $("endClose").onclick = () => sheet("endSheet", false);
     $("endNew").onclick = () => { sheet("endSheet", false); openNew(); };
